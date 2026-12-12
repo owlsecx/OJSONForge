@@ -7,7 +7,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// v1.1 — diff, flatten/unflatten, schema inference, JSONL
+// Diff, flatten/unflatten, schema inference, JSONL
 // ---------------------------------------------------------------------------
 
 // diffEntry is one change between two documents at a given path.
