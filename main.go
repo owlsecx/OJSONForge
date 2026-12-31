@@ -60,8 +60,8 @@ func parseInput(label string) (interface{}, []byte, bool) {
 	if !ok {
 		return nil, nil, false
 	}
-	var v interface{}
-	if err := json.Unmarshal(raw, &v); err != nil {
+	v, err := decodeJSON(raw)
+	if err != nil {
 		errMsg("invalid JSON: " + err.Error())
 		pause()
 		return nil, nil, false
@@ -86,7 +86,7 @@ func usage() {
 	fmt.Println("    --validate          report validity + root type/depth/nodes")
 	fmt.Println("    --query PATH        extract a value by dotted/bracket path")
 	fmt.Println("    --stats             print a structure profile")
-	fmt.Println("    --diff FILE2        structural diff of input vs FILE2 (exit 1 if differ)")
+	fmt.Println("    --diff FILE2        structural diff of input vs FILE2 (exit 1 if differ, 2 if unreadable)")
 	fmt.Println("    --flatten           nested → dotted-key object")
 	fmt.Println("    --unflatten         dotted-key object → nested")
 	fmt.Println("    --schema            print an inferred type sketch")
@@ -138,12 +138,12 @@ func runCLI(mode, queryPath, inFlag string, args []string) int {
 	}
 	switch mode {
 	case "pretty":
-		var v interface{}
-		if err := json.Unmarshal(raw, &v); err != nil {
+		out, err := indentJSON(raw)
+		if err != nil {
 			errMsg("invalid JSON: " + err.Error())
 			return 1
 		}
-		fmt.Println(string(prettyBytes(v)))
+		fmt.Println(string(out))
 	case "minify":
 		var buf bytes.Buffer
 		if err := json.Compact(&buf, raw); err != nil {
@@ -158,9 +158,12 @@ func runCLI(mode, queryPath, inFlag string, args []string) int {
 			return 1
 		}
 		fmt.Printf("valid  type=%s depth=%d nodes=%d\n", t, d, n)
+		for _, k := range repeatedKeys(raw) {
+			fmt.Println("repeated key: " + k + " (most readers keep only the last value)")
+		}
 	case "query":
-		var v interface{}
-		if err := json.Unmarshal(raw, &v); err != nil {
+		v, err := decodeJSON(raw)
+		if err != nil {
 			errMsg("invalid JSON: " + err.Error())
 			return 1
 		}
@@ -171,8 +174,8 @@ func runCLI(mode, queryPath, inFlag string, args []string) int {
 		}
 		fmt.Println(string(prettyBytes(res)))
 	case "stats":
-		var v interface{}
-		if err := json.Unmarshal(raw, &v); err != nil {
+		v, err := decodeJSON(raw)
+		if err != nil {
 			errMsg("invalid JSON: " + err.Error())
 			return 1
 		}
@@ -189,8 +192,8 @@ func runCLI(mode, queryPath, inFlag string, args []string) int {
 		}
 		fmt.Printf("type=%s depth=%d nodes=%d  [%s]\n", typeName(v), depth(v), countNodes(v), strings.Join(parts, " "))
 	case "flatten":
-		var v interface{}
-		if err := json.Unmarshal(raw, &v); err != nil {
+		v, err := decodeJSON(raw)
+		if err != nil {
 			errMsg("invalid JSON: " + err.Error())
 			return 1
 		}
@@ -198,15 +201,19 @@ func runCLI(mode, queryPath, inFlag string, args []string) int {
 		flatten(v, "", flat)
 		fmt.Println(string(prettyBytes(flat)))
 	case "unflatten":
-		var v map[string]interface{}
-		if err := json.Unmarshal(raw, &v); err != nil {
+		doc, err := decodeJSON(raw)
+		v, isObj := doc.(map[string]interface{})
+		if err == nil && !isObj {
+			err = fmt.Errorf("an object of dotted keys is needed, this is: %s", typeName(doc))
+		}
+		if err != nil {
 			errMsg("invalid flat object: " + err.Error())
 			return 1
 		}
 		fmt.Println(string(prettyBytes(unflatten(v))))
 	case "schema":
-		var v interface{}
-		if err := json.Unmarshal(raw, &v); err != nil {
+		v, err := decodeJSON(raw)
+		if err != nil {
 			errMsg("invalid JSON: " + err.Error())
 			return 1
 		}
@@ -247,10 +254,13 @@ func cliDiff(inFlag string, args []string, second string) int {
 		errMsg(err.Error())
 		return 2
 	}
-	var a, b interface{}
-	if json.Unmarshal(rawA, &a) != nil || json.Unmarshal(rawB, &b) != nil {
-		errMsg("both inputs must be valid JSON")
-		return 1
+	a, errA := decodeJSON(rawA)
+	b, errB := decodeJSON(rawB)
+	for i, e := range []error{errA, errB} {
+		if e != nil {
+			errMsg([]string{"first", "second"}[i] + " input: invalid JSON: " + e.Error())
+			return 2
+		}
 	}
 	var diffs []diffEntry
 	diffJSON(a, b, "", &diffs)
@@ -278,8 +288,7 @@ func runDemo() {
 	info("Input:")
 	fmt.Println("  " + col(sample, GY))
 	fmt.Println()
-	var v interface{}
-	json.Unmarshal([]byte(sample), &v)
+	v, _ := decodeJSON([]byte(sample))
 	okMsg("Pretty:")
 	colorPrintJSON(string(prettyBytes(v)))
 	fmt.Println()

@@ -85,7 +85,7 @@ func runSelfTest() int {
 	check("pretty→compact round-trips to equal depth", depth(back) == depth(v))
 	check("prettyBytes has no HTML escaping", !bytes.Contains(prettyBytes(map[string]interface{}{"u": "a<b>&c"}), []byte("\\u003c")))
 
-	// Diff.
+	// v1.1: diff.
 	var da, db interface{}
 	json.Unmarshal([]byte(`{"a":1,"b":2,"c":[1,2]}`), &da)
 	json.Unmarshal([]byte(`{"a":1,"b":3,"c":[1,2,9],"d":true}`), &db)
@@ -111,7 +111,7 @@ func runSelfTest() int {
 	diffJSON(same, same, "", &none)
 	check("diff of identical docs is empty", len(none) == 0)
 
-	// Flatten / unflatten round-trip.
+	// v1.1: flatten / unflatten round-trip.
 	var nested interface{}
 	json.Unmarshal([]byte(`{"a":{"b":[10,20]},"c":"x"}`), &nested)
 	flat := map[string]interface{}{}
@@ -122,14 +122,14 @@ func runSelfTest() int {
 	rb2 := prettyBytes(nested)
 	check("unflatten(flatten(x)) == x", string(rb1) == string(rb2))
 
-	// Schema inference.
+	// v1.1: schema inference.
 	var doc2 interface{}
 	json.Unmarshal([]byte(`{"id":1,"tags":["a","b"],"ok":true}`), &doc2)
 	sc := inferSchema(doc2).(map[string]interface{})
 	check("schema maps number field", sc["id"] == "number")
 	check("schema maps homogeneous array", fmt.Sprintf("%v", sc["tags"]) == "[string]")
 
-	// JSONL.
+	// v1.1: JSONL.
 	recs, bad, errJL := parseJSONL([]byte("{\"a\":1}\n{\"b\":2}\n\n{\"c\":3}\n"))
 	check("parseJSONL reads 3 records skipping blanks", errJL == nil && len(recs) == 3 && bad == 0)
 	_, badLine, errBad := parseJSONL([]byte("{\"a\":1}\n{bad}\n"))

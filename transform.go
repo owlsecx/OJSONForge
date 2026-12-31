@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -60,17 +61,24 @@ func setPath(cur interface{}, segs []string, val interface{}) interface{} {
 		return val
 	}
 	seg := segs[0]
-	if idx, ok := isIndex(seg); ok {
-		arr, _ := cur.([]interface{})
+	m, isMap := cur.(map[string]interface{})
+	arr, isArr := cur.([]interface{})
+	if idx, ok := isIndex(seg); ok && !isMap && idx <= len(arr)+100000 {
 		for len(arr) <= idx {
 			arr = append(arr, nil)
 		}
 		arr[idx] = setPath(arr[idx], segs[1:], val)
 		return arr
 	}
-	m, _ := cur.(map[string]interface{})
 	if m == nil {
 		m = map[string]interface{}{}
+	}
+	if isArr { // numbers so far, now a name: it was an object
+		for i, c := range arr {
+			if c != nil {
+				m[strconv.Itoa(i)] = c
+			}
+		}
 	}
 	m[seg] = setPath(m[seg], segs[1:], val)
 	return m
@@ -123,9 +131,9 @@ func parseJSONL(raw []byte) ([]interface{}, int, error) {
 		if s == "" {
 			continue
 		}
-		var v interface{}
-		if err := json.Unmarshal([]byte(s), &v); err != nil {
-			return recs, lineNo, fmt.Errorf("line %d: %v", lineNo, err)
+		v, err := decodeJSON([]byte(s))
+		if err != nil {
+			return recs, lineNo, fmt.Errorf("line %d: %s", lineNo, strings.TrimPrefix(regexp.MustCompile(`^line 1 (col \d+)(?: \(byte \d+\))?`).ReplaceAllString(err.Error(), "$1"), "line 1: "))
 		}
 		recs = append(recs, v)
 	}

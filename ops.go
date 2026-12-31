@@ -14,13 +14,12 @@ func doPretty() {
 	if !ok {
 		return
 	}
-	var v interface{}
-	if err := json.Unmarshal(raw, &v); err != nil {
+	out, err := indentJSON(raw)
+	if err != nil {
 		errMsg("invalid JSON: " + err.Error())
 		pause()
 		return
 	}
-	out := prettyBytes(v)
 	clear()
 	banner()
 	header("Pretty-Printed JSON")
@@ -79,6 +78,9 @@ func doValidate() {
 	info("Root type: " + t)
 	info(fmt.Sprintf("Max depth: %d", d))
 	info(fmt.Sprintf("Total nodes: %d", n))
+	for _, k := range repeatedKeys(raw) {
+		warnMsg("repeated key: " + k + " (most readers keep only the last value)")
+	}
 	pause()
 }
 
@@ -87,8 +89,8 @@ func doQuery() {
 	if !ok {
 		return
 	}
-	var v interface{}
-	if err := json.Unmarshal(raw, &v); err != nil {
+	v, err := decodeJSON(raw)
+	if err != nil {
 		errMsg("invalid JSON: " + err.Error())
 		pause()
 		return
@@ -114,8 +116,8 @@ func doStats() {
 	if !ok {
 		return
 	}
-	var v interface{}
-	if err := json.Unmarshal(raw, &v); err != nil {
+	v, err := decodeJSON(raw)
+	if err != nil {
 		errMsg("invalid JSON: " + err.Error())
 		pause()
 		return

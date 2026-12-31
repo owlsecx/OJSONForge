@@ -156,7 +156,7 @@ const (
 	APPNAME = "OJSONForge"
 	SUITE   = "Owl Data Suite"
 	SUBLINE = "Pretty · Minify · Validate · Query · Stats · Diff · Flatten · Schema · JSONL"
-	VERSION = "1.0"
+	VERSION = "2.0.0"
 	AUTHOR  = "khaled.s.haddad"
 	WEBSITE = "owlsec.org"
 )

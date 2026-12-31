@@ -47,13 +47,8 @@ func offsetToLineCol(b []byte, off int) (int, int) {
 
 // validate parses raw JSON and returns (type, depth, nodes) or a positioned error.
 func validate(raw []byte) (string, int, int, error) {
-	var v interface{}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	if err := dec.Decode(&v); err != nil {
-		if se, ok := err.(*json.SyntaxError); ok {
-			line, colm := offsetToLineCol(raw, int(se.Offset))
-			return "", 0, 0, fmt.Errorf("line %d col %d (byte %d): %s", line, colm, se.Offset, se.Error())
-		}
+	v, err := decodeJSON(raw)
+	if err != nil {
 		return "", 0, 0, err
 	}
 	return typeName(v), depth(v), countNodes(v), nil
@@ -103,7 +98,7 @@ func typeName(v interface{}) string {
 		return "array"
 	case string:
 		return "string"
-	case float64:
+	case float64, json.Number:
 		return "number"
 	case bool:
 		return "bool"

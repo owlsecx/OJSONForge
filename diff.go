@@ -7,7 +7,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Diff, flatten/unflatten, schema inference, JSONL
+// v1.1 — diff, flatten/unflatten, schema inference, JSONL
 // ---------------------------------------------------------------------------
 
 // diffEntry is one change between two documents at a given path.
@@ -31,6 +31,8 @@ func scalarStr(v interface{}) string {
 		return "false"
 	case float64:
 		return strconv.FormatFloat(t, 'g', -1, 64)
+	case json.Number:
+		return t.String()
 	default:
 		b, _ := json.Marshal(v)
 		return string(b)
